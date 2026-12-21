@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Gavel, Info, Loader2, AlertCircle, CalendarCheck } from "lucide-react";
+import CertificadoResultadoPdf from "@/components/calculadoras/CertificadoResultadoPdf";
+import BotonExportarPdf from "@/components/calculadoras/BotonExportarPdf";
 
 const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -90,6 +92,7 @@ export default function CalculadoraPenasPage() {
     const [ley, setLey] = useState<"24660" | "27375">("27375");
     const [resultado, setResultado] = useState<Resultado | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const pdfRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fetch("/api/user/calculadora-penas")
@@ -198,9 +201,12 @@ export default function CalculadoraPenasPage() {
 
             {resultado && (
                 <div className="space-y-3">
-                    <p className="text-[12px] font-black uppercase tracking-widest text-slate-700 px-1">
-                        Pena total: {Math.round(resultado.totalDias / 365 * 10) / 10} años · {resultado.totalDias} días · Ley {resultado.ley}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 px-1">
+                        <p className="text-[12px] font-black uppercase tracking-widest text-slate-700">
+                            Pena total: {Math.round(resultado.totalDias / 365 * 10) / 10} años · {resultado.totalDias} días · Ley {resultado.ley}
+                        </p>
+                        <BotonExportarPdf targetRef={pdfRef} nombreArchivo={`Computo-Penas-${fecha}.pdf`} />
+                    </div>
                     {[
                         {
                             label: "Vencimiento de pena",
@@ -262,6 +268,50 @@ export default function CalculadoraPenasPage() {
                         </div>
                     )}
                 </div>
+            )}
+
+            {resultado && (
+                <CertificadoResultadoPdf titulo="Cómputo de Penas" subtitulo="Ley 24.660 · Ley 27.375 · Vencimiento y egresos anticipados" ref={pdfRef}>
+                    <p style={{ fontSize: "13px", marginBottom: "14px" }}>
+                        <strong>Fecha de detención / inicio de cómputo:</strong> {fmtDate(parseDate(fecha))}
+                        <br />
+                        <strong>Pena total:</strong> {Math.round(resultado.totalDias / 365 * 10) / 10} años · {resultado.totalDias} días · Ley {resultado.ley}
+                    </p>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                        <thead>
+                            <tr style={{ background: "#f1f5f9" }}>
+                                <th style={{ padding: "8px", textAlign: "left", border: "1px solid #cbd5e1" }}>Hito</th>
+                                <th style={{ padding: "8px", textAlign: "left", border: "1px solid #cbd5e1" }}>Detalle</th>
+                                <th style={{ padding: "8px", textAlign: "right", border: "1px solid #cbd5e1" }}>Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {[
+                                { label: "Vencimiento de pena", sub: "Agotamiento total", date: resultado.vencimiento },
+                                { label: "Salidas transitorias", sub: "½ de la pena cumplida", date: resultado.salidasTransitorias },
+                                { label: "Libertad condicional", sub: "⅔ de la pena cumplida", date: resultado.libertadCondicional },
+                                { label: "Libertad asistida", sub: `${resultado.ley === "24660" ? "6" : "3"} meses antes del vencimiento`, date: resultado.libertadAsistida },
+                            ].map((item, i) => (
+                                <tr key={i}>
+                                    <td style={{ padding: "8px", border: "1px solid #e2e8f0", fontWeight: "bold" }}>{item.label}</td>
+                                    <td style={{ padding: "8px", border: "1px solid #e2e8f0" }}>{item.sub}</td>
+                                    <td style={{ padding: "8px", textAlign: "right", border: "1px solid #e2e8f0", fontWeight: "bold", textTransform: "capitalize" }}>
+                                        {fmtDate(item.date)} ({diaSemana(item.date)})
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {resultado.ley === "27375" && (
+                        <p style={{ fontSize: "11px", color: "#92400e", marginTop: "16px", lineHeight: "1.6" }}>
+                            Exclusiones Ley 27.375 — Art. 56 bis: no aplica libertad asistida para condenas por homicidio agravado (art. 80),
+                            delitos contra la integridad sexual con acceso carnal (arts. 119 3°/4° párr., 120 2° párr.), privación ilegal de
+                            la libertad coactiva con resultado muerte (art. 142 bis), torturas con resultado muerte (art. 144 ter), homicidio
+                            en ocasión de robo (art. 165), secuestro extorsivo (art. 170), entre otros. Verificar el caso con asesoramiento profesional.
+                        </p>
+                    )}
+                </CertificadoResultadoPdf>
             )}
         </div>
     );

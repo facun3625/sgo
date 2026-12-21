@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Scale, Plus, Trash2, Loader2, TrendingUp, Info, AlertCircle } from "lucide-react";
+import CertificadoResultadoPdf from "@/components/calculadoras/CertificadoResultadoPdf";
+import BotonExportarPdf from "@/components/calculadoras/BotonExportarPdf";
 
 interface TramoInput {
     id: number;
@@ -111,6 +113,7 @@ export default function CalculadoraIncapacidadPage() {
     ]);
     const [resultado, setResultado] = useState<Resultado | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const pdfRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fetch("/api/user/calculadora-incapacidad")
@@ -322,6 +325,9 @@ export default function CalculadoraIncapacidadPage() {
             {/* Resultados */}
             {resultado && (
                 <div className="space-y-4">
+                    <div className="flex justify-end">
+                        <BotonExportarPdf targetRef={pdfRef} nombreArchivo={`Calculo-Incapacidad-${new Date().toISOString().slice(0, 10)}.pdf`} />
+                    </div>
                     {/* Tres valores */}
                     <div className="grid grid-cols-3 gap-3">
                         {[
@@ -373,6 +379,57 @@ export default function CalculadoraIncapacidadPage() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {resultado && (
+                <CertificadoResultadoPdf titulo="Cálculo de Incapacidad" subtitulo="Ingreso variable probable · Art. 1746 CCyC · Fórmula Acciarri" ref={pdfRef}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "18px" }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "220px" }}>Edad inicial / Incapacidad / Tasa</td>
+                                <td style={{ padding: "4px 0" }}>{edadInicial} años · {incapacidad}% · {tasa}% anual</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>VP ingreso constante</td>
+                                <td style={{ padding: "4px 0" }}>${fmt(resultado.pvConstante)}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>VP incrementos probables</td>
+                                <td style={{ padding: "4px 0" }}>${fmt(resultado.pvIncrementos)}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Total indemnización</td>
+                                <td style={{ padding: "4px 0", fontWeight: "bold" }}>${fmt(resultado.pvTotal)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p style={{ fontWeight: "bold", fontSize: "13px", marginBottom: "8px" }}>Detalle por tramo</p>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11.5px" }}>
+                        <thead>
+                            <tr style={{ background: "#f1f5f9" }}>
+                                <th style={{ padding: "6px", textAlign: "left", border: "1px solid #cbd5e1" }}>Edades</th>
+                                <th style={{ padding: "6px", textAlign: "right", border: "1px solid #cbd5e1" }}>Períodos</th>
+                                <th style={{ padding: "6px", textAlign: "right", border: "1px solid #cbd5e1" }}>IAP</th>
+                                <th style={{ padding: "6px", textAlign: "right", border: "1px solid #cbd5e1" }}>Prob.</th>
+                                <th style={{ padding: "6px", textAlign: "right", border: "1px solid #cbd5e1" }}>IVE</th>
+                                <th style={{ padding: "6px", textAlign: "right", border: "1px solid #cbd5e1" }}>II</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {resultado.tramos.map((t, i) => (
+                                <tr key={i}>
+                                    <td style={{ padding: "6px", border: "1px solid #e2e8f0" }}>{t.edadInicio} – {t.edadFin - 1}</td>
+                                    <td style={{ padding: "6px", textAlign: "right", border: "1px solid #e2e8f0" }}>{t.periodos}</td>
+                                    <td style={{ padding: "6px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(t.iap)}</td>
+                                    <td style={{ padding: "6px", textAlign: "right", border: "1px solid #e2e8f0" }}>{i === 0 ? "—" : `${(t.prob * 100).toFixed(0)}%`}</td>
+                                    <td style={{ padding: "6px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(t.ive)}</td>
+                                    <td style={{ padding: "6px", textAlign: "right", border: "1px solid #e2e8f0", fontWeight: "bold" }}>${fmt(t.ii)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </CertificadoResultadoPdf>
             )}
         </div>
     );

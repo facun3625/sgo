@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Calculator, TrendingUp, Info, Loader2, AlertCircle, ExternalLink } from "lucide-react";
+import CertificadoResultadoPdf from "@/components/calculadoras/CertificadoResultadoPdf";
+import BotonExportarPdf from "@/components/calculadoras/BotonExportarPdf";
 
 interface Resultado {
     capital: number;
@@ -34,6 +36,7 @@ export default function CalculadoraPage() {
     const [resultado, setResultado] = useState<Resultado | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [habilitada, setHabilitada] = useState<boolean | null>(null);
+    const pdfRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fetch("/api/user/calculadora")
@@ -167,9 +170,12 @@ export default function CalculadoraPage() {
                 <div className="space-y-4">
                     {/* Resumen */}
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5">
-                        <div className="flex items-center gap-2 mb-4">
-                            <TrendingUp size={15} className="text-emerald-500" />
-                            <h2 className="text-[14px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Resultados</h2>
+                        <div className="flex items-center justify-between gap-2 mb-4">
+                            <div className="flex items-center gap-2">
+                                <TrendingUp size={15} className="text-emerald-500" />
+                                <h2 className="text-[14px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Resultados</h2>
+                            </div>
+                            <BotonExportarPdf targetRef={pdfRef} nombreArchivo={`Calculo-Intereses-${resultado.desde}_${resultado.hasta}.pdf`} />
                         </div>
                         <div className="grid grid-cols-3 gap-3 text-center text-[12px] text-slate-700 font-semibold mb-4">
                             <span>Capital original</span>
@@ -262,6 +268,56 @@ export default function CalculadoraPage() {
                         Verificar en calculadora oficial BCRA
                     </a>
                 </div>
+            )}
+
+            {resultado && (
+                <CertificadoResultadoPdf
+                    ref={pdfRef}
+                    titulo="Cálculo de Intereses"
+                    subtitulo="Créditos laborales judicializados · Ley 27.802"
+                >
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "18px" }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "180px" }}>Capital original</td>
+                                <td style={{ padding: "4px 0" }}>${fmt(resultado.capital)}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Período</td>
+                                <td style={{ padding: "4px 0" }}>{fmtFecha(resultado.desde)} al {fmtFecha(resultado.hasta)}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Días hábiles aprox.</td>
+                                <td style={{ padding: "4px 0" }}>{resultado.dias}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+                        <thead>
+                            <tr style={{ background: "#f1f5f9" }}>
+                                <th style={{ padding: "8px", textAlign: "left", border: "1px solid #cbd5e1" }}>Método</th>
+                                <th style={{ padding: "8px", textAlign: "right", border: "1px solid #cbd5e1" }}>Intereses</th>
+                                <th style={{ padding: "8px", textAlign: "right", border: "1px solid #cbd5e1" }}>Total c/ intereses</th>
+                                <th style={{ padding: "8px", textAlign: "right", border: "1px solid #cbd5e1" }}>Tasa período</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {[
+                                { label: resultado.tasaPasiva.label, intereses: resultado.tasaPasiva.intereses, total: resultado.tasaPasiva.total, ratio: resultado.tasaPasiva.ratio as number | null },
+                                { label: resultado.cer3.label, intereses: resultado.cer3.intereses, total: resultado.cer3.total, ratio: resultado.cer3.ratio as number | null },
+                                { label: resultado.cer3_67.label, intereses: resultado.cer3_67.intereses, total: resultado.cer3_67.total, ratio: null as number | null },
+                            ].map((item, i) => (
+                                <tr key={i}>
+                                    <td style={{ padding: "8px", border: "1px solid #e2e8f0" }}>{item.label}</td>
+                                    <td style={{ padding: "8px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(item.intereses)}</td>
+                                    <td style={{ padding: "8px", textAlign: "right", border: "1px solid #e2e8f0", fontWeight: "bold" }}>${fmt(item.total)}</td>
+                                    <td style={{ padding: "8px", textAlign: "right", border: "1px solid #e2e8f0" }}>{item.ratio ? fmtPct(item.ratio) : "—"}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </CertificadoResultadoPdf>
             )}
         </div>
     );

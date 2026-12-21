@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { CalendarDays, Clock, Info, Loader2, AlertCircle } from "lucide-react";
+import CertificadoResultadoPdf from "@/components/calculadoras/CertificadoResultadoPdf";
+import BotonExportarPdf from "@/components/calculadoras/BotonExportarPdf";
 
 interface Feriado {
     fecha: string;
@@ -36,6 +38,7 @@ export default function CalculadoraFechasPage() {
     const [resultado, setResultado] = useState<Resultado | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [habilitada, setHabilitada] = useState<boolean | null>(null);
+    const pdfRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fetch("/api/user/calculadora-fechas")
@@ -173,9 +176,12 @@ export default function CalculadoraFechasPage() {
             {resultado && (
                 <div className="space-y-4">
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-[#063f68]/30 p-6">
-                        <div className="flex items-center gap-2 mb-5">
-                            <Clock size={15} className="text-[#063f68]" />
-                            <h2 className="text-[14px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Resultado</h2>
+                        <div className="flex items-center justify-between gap-2 mb-5">
+                            <div className="flex items-center gap-2">
+                                <Clock size={15} className="text-[#063f68]" />
+                                <h2 className="text-[14px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Resultado</h2>
+                            </div>
+                            <BotonExportarPdf targetRef={pdfRef} nombreArchivo={`Calculo-Fechas-${resultado.resultado}.pdf`} />
                         </div>
                         <div className="grid grid-cols-3 gap-4 items-center">
                             <div>
@@ -223,6 +229,52 @@ export default function CalculadoraFechasPage() {
                         </p>
                     )}
                 </div>
+            )}
+
+            {resultado && (
+                <CertificadoResultadoPdf titulo="Cálculo de Fechas" subtitulo="Días hábiles y corridos · Feriados nacionales" ref={pdfRef}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "18px" }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "180px" }}>Fecha inicial</td>
+                                <td style={{ padding: "4px 0", textTransform: "capitalize" }}>{fmtFecha(resultado.desde)} ({diaSemana(resultado.desde)})</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Operación</td>
+                                <td style={{ padding: "4px 0" }}>+ {resultado.dias} días {resultado.tipo}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Fecha resultante</td>
+                                <td style={{ padding: "4px 0", fontWeight: "bold", textTransform: "capitalize" }}>{fmtFecha(resultado.resultado)} ({diaSemana(resultado.resultado)})</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    {resultado.feriadosEnPeriodo.length > 0 && (
+                        <>
+                            <p style={{ fontWeight: "bold", fontSize: "13px", marginBottom: "8px" }}>
+                                Feriados en el período ({resultado.feriadosEnPeriodo.length})
+                            </p>
+                            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+                                <tbody>
+                                    {resultado.feriadosEnPeriodo.map((f) => (
+                                        <tr key={f.fecha}>
+                                            <td style={{ padding: "5px 8px", border: "1px solid #e2e8f0", width: "100px" }}>{fmtFecha(f.fecha)}</td>
+                                            <td style={{ padding: "5px 8px", border: "1px solid #e2e8f0", width: "90px", textTransform: "capitalize" }}>{diaSemana(f.fecha)}</td>
+                                            <td style={{ padding: "5px 8px", border: "1px solid #e2e8f0" }}>{f.motivo}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </>
+                    )}
+
+                    {resultado.feriadosEnPeriodo.length === 0 && resultado.tipo === "habiles" && (
+                        <p style={{ fontSize: "13px", textAlign: "center", margin: "8px 0" }}>
+                            No hay feriados nacionales en el período calculado.
+                        </p>
+                    )}
+                </CertificadoResultadoPdf>
             )}
         </div>
     );

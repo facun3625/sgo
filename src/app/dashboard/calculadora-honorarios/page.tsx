@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Banknote, Info, Loader2, AlertCircle, TrendingUp, RefreshCw } from "lucide-react";
+import CertificadoResultadoPdf from "@/components/calculadoras/CertificadoResultadoPdf";
+import BotonExportarPdf from "@/components/calculadoras/BotonExportarPdf";
 
 function fmt(n: number) {
     return n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -61,6 +63,7 @@ export default function CalculadoraHonorariosPage() {
     const [resultado, setResultado] = useState<{ baseJus: number; minJus: number; maxJus: number; minARS: number; maxARS: number } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [valorJusManual, setValorJusManual] = useState("");
+    const pdfRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fetch("/api/user/calculadora-honorarios")
@@ -157,6 +160,9 @@ export default function CalculadoraHonorariosPage() {
             {resultado && (
                 <div className="space-y-4">
                     {/* Resultado principal */}
+                    <div className="flex justify-end">
+                        <BotonExportarPdf targetRef={pdfRef} nombreArchivo={`Calculo-Honorarios-${new Date().toISOString().slice(0, 10)}.pdf`} />
+                    </div>
                     <div className="grid grid-cols-3 gap-3">
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-100 dark:border-slate-800 p-5">
                             <p className="text-[11px] text-slate-700 uppercase tracking-wide font-semibold mb-1.5">Base en JUS</p>
@@ -241,6 +247,63 @@ export default function CalculadoraHonorariosPage() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {resultado && (
+                <CertificadoResultadoPdf titulo="Cálculo de Honorarios" subtitulo="Ley 6767 · Modificación Ley 12.851 · Caja Forense Santa Fe" ref={pdfRef}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "18px" }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "180px" }}>Base en JUS</td>
+                                <td style={{ padding: "4px 0" }}>{fmtJus(resultado.baseJus)} JUS (valor JUS: ${fmt(valorJus)})</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Honorario mínimo</td>
+                                <td style={{ padding: "4px 0" }}>${fmt(resultado.minARS)} ({fmtJus(resultado.minJus)} JUS)</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Honorario máximo</td>
+                                <td style={{ padding: "4px 0", fontWeight: "bold" }}>${fmt(resultado.maxARS)} ({fmtJus(resultado.maxJus)} JUS)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p style={{ fontWeight: "bold", fontSize: "13px", marginBottom: "8px" }}>Por tipo de proceso</p>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px", marginBottom: "18px" }}>
+                        <thead>
+                            <tr style={{ background: "#f1f5f9" }}>
+                                <th style={{ padding: "5px", textAlign: "left", border: "1px solid #cbd5e1" }}>Tipo de proceso</th>
+                                <th style={{ padding: "5px", textAlign: "center", border: "1px solid #cbd5e1" }}>%</th>
+                                <th style={{ padding: "5px", textAlign: "right", border: "1px solid #cbd5e1" }}>Mínimo</th>
+                                <th style={{ padding: "5px", textAlign: "right", border: "1px solid #cbd5e1" }}>Máximo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {TIPOS.map(tipo => (
+                                <tr key={tipo.label}>
+                                    <td style={{ padding: "5px" , border: "1px solid #e2e8f0" }}>{tipo.label} ({tipo.art})</td>
+                                    <td style={{ padding: "5px", textAlign: "center", border: "1px solid #e2e8f0" }}>{tipo.pct * 100}%</td>
+                                    <td style={{ padding: "5px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(resultado.minARS * tipo.pct)}</td>
+                                    <td style={{ padding: "5px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(resultado.maxARS * tipo.pct)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    <p style={{ fontWeight: "bold", fontSize: "13px", marginBottom: "8px" }}>Mínimos fijos especiales</p>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
+                        <tbody>
+                            {MINIMOS_FIJOS.map(m => (
+                                <tr key={m.label}>
+                                    <td style={{ padding: "5px", border: "1px solid #e2e8f0" }}>{m.label} — {m.nota}</td>
+                                    <td style={{ padding: "5px", textAlign: "right", border: "1px solid #e2e8f0", width: "140px" }}>
+                                        {m.min} JUS{valorJus > 0 ? ` ($${fmt(m.min * valorJus)})` : ""}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </CertificadoResultadoPdf>
             )}
         </div>
     );
