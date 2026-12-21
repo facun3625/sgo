@@ -24,13 +24,19 @@ export async function exportarResultadoPdf(elemento: HTMLElement, nombreArchivo:
     const imgHeight = (canvas.height * imgWidth) / canvas.width;
     const imgData = canvas.toDataURL("image/png");
 
+    // Margen de tolerancia: el contenedor capturado mide 794x1123px (A4 a
+    // ~96dpi redondeado), que no empalma pixel a pixel con 210x297mm reales.
+    // Sin esto, ese redondeo sobra ~0.2mm y dispara una página extra en blanco
+    // incluso cuando el contenido entra perfecto en una sola hoja.
+    const TOLERANCIA_MM = 3;
+
     let heightLeft = imgHeight;
     let position = 0;
 
     pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
     heightLeft -= pageHeight;
 
-    while (heightLeft > 0) {
+    while (heightLeft > TOLERANCIA_MM) {
         position -= pageHeight;
         pdf.addPage();
         pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
