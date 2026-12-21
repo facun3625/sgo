@@ -33,17 +33,25 @@ function maxScale(b: number): number {
     return (b - 750) * 0.13 + 750 * 0.17;
 }
 
-const TIPOS = [
+const TIPOS: { label: string; pct: number; art: string; nota?: string }[] = [
     { label: "Juicio ordinario / principal", pct: 1.0, art: "Art. 6" },
-    { label: "Allanamiento · desistido post ofrecimiento de prueba", pct: 0.80, art: "Art. 7 inc. a" },
-    { label: "Ejecución · apremio · ejecución laboral", pct: 0.70, art: "Art. 7 inc. b" },
-    { label: "Desistido o perimido antes de ofrecimiento de prueba", pct: 0.70, art: "Art. 7 inc. a" },
-    { label: "División de cosas comunes (con acuerdo)", pct: 0.70, art: "Art. 7 inc. c" },
-    { label: "Medidas cautelares / previas / preparatorias", pct: 0.30, art: "Art. 7 inc. d" },
+    { label: "Allanamiento", pct: 0.80, art: "Art. 7 inc. 1.b" },
+    { label: "Desistido o perimido (después de ofrecer prueba)", pct: 0.80, art: "Art. 7 inc. 1.a" },
+    {
+        label: "Ejecución · apremio · ejecución laboral",
+        pct: 0.70,
+        art: "Art. 7 inc. 2.b",
+        nota: "Sin excepciones ni defensas. Si se oponen, corresponde el 100% de la escala.",
+    },
+    { label: "Desistido o perimido (antes de ofrecer prueba)", pct: 0.70, art: "Art. 7 inc. 2.a" },
+    { label: "División de cosas comunes (con acuerdo)", pct: 0.70, art: "Art. 7 inc. 2.d" },
+    { label: "Medidas previas o preparatorias", pct: 0.30, art: "Art. 7 inc. 3.a" },
+    { label: "Medidas cautelares", pct: 0.30, art: "Art. 7 inc. 3.b" },
 ];
 
 const MINIMOS_FIJOS = [
-    { label: "Divorcio (por parte)", min: 8, nota: "14 JUS si representación unificada · 3 JUS conversión" },
+    { label: "Divorcio (mínimo general)", min: 10, nota: "Art. 12 inc. 1.b" },
+    { label: "Divorcio por mutuo consentimiento (por parte)", min: 8, nota: "Art. 12 · 14 JUS si representación unificada · 3 JUS conversión" },
     { label: "Filiación / adopción (por parte)", min: 6, nota: "Art. 12" },
     { label: "Desalojo (base: 3 años de alquiler)", min: 6, nota: "Art. 12 · valor = 3 × canon anual" },
     { label: "Declaratoria de herederos (sin denuncia)", min: 6, nota: "Art. 12" },
@@ -60,7 +68,7 @@ interface ConfigData {
 export default function CalculadoraHonorariosPage() {
     const [config, setConfig] = useState<ConfigData | null>(null);
     const [base, setBase] = useState("");
-    const [resultado, setResultado] = useState<{ baseJus: number; minJus: number; maxJus: number; minARS: number; maxARS: number } | null>(null);
+    const [resultado, setResultado] = useState<{ baseARS: number; baseJus: number; minJus: number; maxJus: number; minARS: number; maxARS: number } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [valorJusManual, setValorJusManual] = useState("");
     const pdfRef = useRef<HTMLDivElement>(null);
@@ -85,7 +93,7 @@ export default function CalculadoraHonorariosPage() {
         const baseJus = baseARS / valorJus;
         const minJus = minScale(baseJus);
         const maxJus = maxScale(baseJus);
-        setResultado({ baseJus, minJus, maxJus, minARS: minJus * valorJus, maxARS: maxJus * valorJus });
+        setResultado({ baseARS, baseJus, minJus, maxJus, minARS: minJus * valorJus, maxARS: maxJus * valorJus });
     }
 
     if (config === null) return <div className="flex items-center justify-center py-24"><Loader2 size={22} className="animate-spin text-slate-300" /></div>;
@@ -144,6 +152,10 @@ export default function CalculadoraHonorariosPage() {
                     </div>
                 </div>
 
+                <p className="text-[11px] text-slate-700 italic leading-relaxed">
+                    Si se reclama una suma de dinero, la base regulatoria incluye los intereses devengados hasta la fecha de la regulación (art. 8).
+                </p>
+
                 {error && (
                     <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800">
                         <AlertCircle size={14} className="text-rose-500 flex-shrink-0" />
@@ -166,8 +178,8 @@ export default function CalculadoraHonorariosPage() {
                     <div className="grid grid-cols-3 gap-3">
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-100 dark:border-slate-800 p-5">
                             <p className="text-[11px] text-slate-700 uppercase tracking-wide font-semibold mb-1.5">Base en JUS</p>
-                            <p className="text-[20px] font-black text-slate-800 dark:text-white">{fmtJus(resultado.baseJus)}</p>
-                            <p className="text-[11px] text-slate-700 mt-0.5">JUS</p>
+                            <p className="text-[20px] font-black text-slate-800 dark:text-white">{fmtJus(resultado.baseJus)} <span className="text-[13px] font-bold">JUS</span></p>
+                            <p className="text-[11px] text-slate-700 mt-0.5">${fmt(resultado.baseARS)}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-blue-200 dark:border-blue-800 p-5">
                             <p className="text-[11px] text-slate-700 uppercase tracking-wide font-semibold mb-1.5">Honorario mínimo</p>
@@ -206,6 +218,7 @@ export default function CalculadoraHonorariosPage() {
                                                 <td className="px-4 py-3">
                                                     <p className="text-[13px] font-semibold text-slate-800 dark:text-white">{tipo.label}</p>
                                                     <p className="text-[11px] text-slate-700">{tipo.art}</p>
+                                                    {tipo.nota && <p className="text-[10px] text-amber-600 dark:text-amber-400 italic mt-0.5">{tipo.nota}</p>}
                                                 </td>
                                                 <td className="px-3 py-3 text-center">
                                                     <span className="text-[12px] font-bold text-slate-700">{tipo.pct * 100}%</span>
@@ -251,10 +264,14 @@ export default function CalculadoraHonorariosPage() {
 
             {resultado && (
                 <CertificadoResultadoPdf titulo="Cálculo de Honorarios" subtitulo="Ley 6767 · Modificación Ley 12.851 · Caja Forense Santa Fe" ref={pdfRef}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "18px" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "10px" }}>
                         <tbody>
                             <tr>
-                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "180px" }}>Base en JUS</td>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold", width: "180px" }}>Base regulatoria</td>
+                                <td style={{ padding: "4px 0" }}>${fmt(resultado.baseARS)}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: "4px 8px 4px 0", fontWeight: "bold" }}>Base en JUS</td>
                                 <td style={{ padding: "4px 0" }}>{fmtJus(resultado.baseJus)} JUS (valor JUS: ${fmt(valorJus)})</td>
                             </tr>
                             <tr>
@@ -267,6 +284,10 @@ export default function CalculadoraHonorariosPage() {
                             </tr>
                         </tbody>
                     </table>
+
+                    <p style={{ fontSize: "11px", color: "#64748b", fontStyle: "italic", marginBottom: "18px" }}>
+                        Si se reclama una suma de dinero, la base regulatoria incluye los intereses devengados hasta la fecha de la regulación (art. 8).
+                    </p>
 
                     <p style={{ fontWeight: "bold", fontSize: "13px", marginBottom: "8px" }}>Por tipo de proceso</p>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px", marginBottom: "18px" }}>
@@ -281,7 +302,15 @@ export default function CalculadoraHonorariosPage() {
                         <tbody>
                             {TIPOS.map(tipo => (
                                 <tr key={tipo.label}>
-                                    <td style={{ padding: "5px" , border: "1px solid #e2e8f0" }}>{tipo.label} ({tipo.art})</td>
+                                    <td style={{ padding: "5px" , border: "1px solid #e2e8f0" }}>
+                                        {tipo.label} ({tipo.art})
+                                        {tipo.nota && (
+                                            <>
+                                                <br />
+                                                <span style={{ fontSize: "9px", color: "#92400e", fontStyle: "italic" }}>{tipo.nota}</span>
+                                            </>
+                                        )}
+                                    </td>
                                     <td style={{ padding: "5px", textAlign: "center", border: "1px solid #e2e8f0" }}>{tipo.pct * 100}%</td>
                                     <td style={{ padding: "5px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(resultado.minARS * tipo.pct)}</td>
                                     <td style={{ padding: "5px", textAlign: "right", border: "1px solid #e2e8f0" }}>${fmt(resultado.maxARS * tipo.pct)}</td>
