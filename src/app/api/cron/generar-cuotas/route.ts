@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, esRecienMatriculado, montoConDescuento } from "@/lib/matricula";
+import { getBeneficioJoven } from "@/lib/config";
 
 export async function GET(req: NextRequest) {
     const secret = process.env.CRON_SECRET;
@@ -11,7 +12,10 @@ export async function GET(req: NextRequest) {
 
     const periodo = new Date().toISOString().slice(0, 7);
 
-    const configMonto = await prisma.config.findUnique({ where: { clave: "montoMensual" } });
+    const [configMonto, beneficioJoven] = await Promise.all([
+        prisma.config.findUnique({ where: { clave: "montoMensual" } }),
+        getBeneficioJoven(),
+    ]);
     const montoBase = configMonto ? parseFloat(configMonto.valor) : 4500;
 
     const datos = await prisma.dato.findMany({
@@ -51,8 +55,8 @@ export async function GET(req: NextRequest) {
     const recientes = expedientesACobrar.filter(exp => esRecienMatriculado(fechaMap.get(exp), periodo));
     const recientesSet = new Set(recientes);
     const sinRecientes = expedientesACobrar.filter(exp => !recientesSet.has(exp));
-    const jovenes = sinRecientes.filter(exp => esMatriculadoJoven(fechaMap.get(exp)));
-    const normales = sinRecientes.filter(exp => !esMatriculadoJoven(fechaMap.get(exp)));
+    const jovenes = sinRecientes.filter(exp => beneficioJoven && esMatriculadoJoven(fechaMap.get(exp)));
+    const normales = sinRecientes.filter(exp => !(beneficioJoven && esMatriculadoJoven(fechaMap.get(exp))));
     const montoJoven = montoConDescuento(montoBase, true);
 
     // Limpiar cuotas pendientes de meses anteriores sin pago asociado

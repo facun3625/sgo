@@ -5,7 +5,7 @@ import { autorizarPagoPayway, construirSiteTransactionId, marcaSoportadaPayway, 
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { calcularMontoComprobantes, confirmarPagoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
-import { getCicloPagoAnual } from "@/lib/config";
+import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 // Cobro con tarjeta (Payway) para matriculados logueados: cuota mensual, matrícula
 // anual, deudas vencidas y compra de productos (ventas). Mismo cálculo de precio que
@@ -64,8 +64,9 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
         }
         const montoBase = config ? parseFloat(config.valor) : 48000;
+        const beneficioJoven = await getBeneficioJoven();
         descripcion = "Matrícula anual";
-        monto = montoConDescuento(montoBase, esMatriculadoJoven(dato?.fechaMatriculacion));
+        monto = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
 
     } else if (tipo === "deuda") {
         const ids = parseIdsDeuda(ref);

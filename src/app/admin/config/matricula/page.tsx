@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings2, CheckCircle2, AlertCircle, Loader2, Zap, Calendar, Award, Star, Download } from "lucide-react";
+import { Settings2, CheckCircle2, AlertCircle, Loader2, Zap, Calendar, Award, Star, Download, Sprout } from "lucide-react";
 
 interface ConfigValues {
     montoMensual: string;
@@ -9,6 +9,7 @@ interface ConfigValues {
     pagoAnualDesde: string;
     pagoAnualHasta: string;
     pagoAnualCiclo: string;
+    beneficioJoven: boolean;
     beneficioVeterano: boolean;
     beneficioExento: boolean;
     boletaDescargaMensual: boolean;
@@ -17,7 +18,7 @@ interface ConfigValues {
 }
 
 export default function ConfigMatriculaPage() {
-    const [values, setValues] = useState<ConfigValues>({ montoMensual: "", montoAnual: "", pagoAnualDesde: "", pagoAnualHasta: "", pagoAnualCiclo: "", beneficioVeterano: false, beneficioExento: false, boletaDescargaMensual: true, boletaDescargaAnual: true, boletaDescargaDeuda: true });
+    const [values, setValues] = useState<ConfigValues>({ montoMensual: "", montoAnual: "", pagoAnualDesde: "", pagoAnualHasta: "", pagoAnualCiclo: "", beneficioJoven: true, beneficioVeterano: false, beneficioExento: false, boletaDescargaMensual: true, boletaDescargaAnual: true, boletaDescargaDeuda: true });
     const [loading, setLoading] = useState(true);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
     const [savingMensual, setSavingMensual] = useState(false);
@@ -51,6 +52,7 @@ export default function ConfigMatriculaPage() {
                     pagoAnualDesde: config.pagoAnualDesde ?? "",
                     pagoAnualHasta: config.pagoAnualHasta ?? "",
                     pagoAnualCiclo: config.pagoAnualCiclo ?? "",
+                    beneficioJoven: config.beneficioJoven ?? true,
                     beneficioVeterano: config.beneficioVeterano ?? false,
                     beneficioExento: config.beneficioExento ?? false,
                     boletaDescargaMensual: config.boletaDescargaMensual !== false,
@@ -285,6 +287,28 @@ export default function ConfigMatriculaPage() {
                         <div>
                             <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Beneficios por Antigüedad</label>
                             <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">Descuentos automáticos según años de matrícula. Se aplican al generar cuotas y en la vista del usuario.</p>
+                        </div>
+
+                        {/* Joven: < 5 años → 50% */}
+                        <div className="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
+                                    <Sprout size={15} className="text-emerald-500" />
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-slate-700 dark:text-slate-200">Joven Matriculado (menos de 5 años)</p>
+                                    <p className="text-[11px] text-slate-400">50% de descuento en cuota mensual y anual. Se recalcula mes a mes según la fecha de matriculación — no es una fecha de corte fija.</p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={async () => {
+                                    const nuevo = !values.beneficioJoven;
+                                    setValues(v => ({ ...v, beneficioJoven: nuevo }));
+                                    await fetch("/api/admin/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave: "beneficioJoven", valor: nuevo ? "1" : "0" }) });
+                                }}
+                                className={`relative w-11 h-6 rounded-full transition-colors ${values.beneficioJoven ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`}>
+                                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${values.beneficioJoven ? "translate-x-5" : "translate-x-0"}`} />
+                            </button>
                         </div>
 
                         {/* Veterano: 40-49 años → 50% */}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
+import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 function isAdmin(lvl: string) { return lvl === "superadmin" || lvl === "admin"; }
 
@@ -13,13 +14,14 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ expedi
     const { expediente } = await params;
 
     const currentPeriod = new Date().toISOString().slice(0, 7);
+    const [cicloPagoAnual, beneficioJoven] = await Promise.all([getCicloPagoAnual(), getBeneficioJoven()]);
 
     const [dato, deuda, deudaComprobantes, cuotaActual, pagoAnual, configMontoAnual, configPagoAnualDesde, configPagoAnualHasta] = await Promise.all([
         prisma.dato.findFirst({ where: { expediente } }),
         prisma.deuda.findFirst({ where: { expediente } }),
         prisma.deudaComprobante.findMany({ where: { expediente }, orderBy: { fechaVencimiento: "asc" }, select: { fechaVencimiento: true, monto: true } }),
         prisma.cuotaMensual.findFirst({ where: { expediente, periodo: currentPeriod } }),
-        prisma.pagoAnual.findFirst({ where: { expediente } }),
+        prisma.pagoAnual.findFirst({ where: { expediente, anio: cicloPagoAnual } }),
         prisma.config.findUnique({ where: { clave: "montoAnual" } }),
         prisma.config.findUnique({ where: { clave: "pagoAnualDesde" } }),
         prisma.config.findUnique({ where: { clave: "pagoAnualHasta" } }),
@@ -41,7 +43,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ expedi
     }
 
     const montoAnualBase = configMontoAnual ? parseFloat(configMontoAnual.valor) : 48000;
-    const montoAnual = montoConDescuento(montoAnualBase, esMatriculadoJoven(dato.fechaMatriculacion));
+    const montoAnual = montoConDescuento(montoAnualBase, beneficioJoven && esMatriculadoJoven(dato.fechaMatriculacion));
 
     return NextResponse.json({
         dato,

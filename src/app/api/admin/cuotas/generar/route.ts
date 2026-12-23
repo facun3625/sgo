@@ -28,14 +28,17 @@ export async function POST() {
 
     const periodo = new Date().toISOString().slice(0, 7);
 
-    const [configMonto, cfgVeterano, cfgExento] = await Promise.all([
+    const [configMonto, cfgVeterano, cfgExento, cfgJoven] = await Promise.all([
         prisma.config.findUnique({ where: { clave: "montoMensual" } }),
         prisma.config.findUnique({ where: { clave: "beneficioVeterano" } }),
         prisma.config.findUnique({ where: { clave: "beneficioExento" } }),
+        prisma.config.findUnique({ where: { clave: "beneficioJoven" } }),
     ]);
     const montoBase = configMonto ? parseFloat(configMonto.valor) : 4500;
     const beneficioVeterano = cfgVeterano?.valor === "1";
     const beneficioExento = cfgExento?.valor === "1";
+    const beneficioJoven = cfgJoven?.valor !== "0";
+    const esJoven = (fecha: Date | string | null | undefined) => beneficioJoven && esMatriculadoJoven(fecha);
 
     const [datosTodos, usersTodos] = await Promise.all([
         prisma.dato.findMany({ select: { expediente: true, fechaMatriculacion: true, tipo: true } }),
@@ -104,16 +107,16 @@ export async function POST() {
     const sinRecientes = expedientesSinExentos.filter(exp => !recientesSet.has(exp));
 
     // Separar jovenes, veteranos (40-49 años) y normales
-    const jovenes = sinRecientes.filter(exp => esMatriculadoJoven(fechaMap.get(exp)));
+    const jovenes = sinRecientes.filter(exp => esJoven(fechaMap.get(exp)));
     const veteranos = beneficioVeterano
         ? sinRecientes.filter(exp => {
-            if (esMatriculadoJoven(fechaMap.get(exp))) return false;
+            if (esJoven(fechaMap.get(exp))) return false;
             const ms = calcularMesesSuspendidos(historialMap.get(exp) ?? []);
             return esMatriculadoVeterano(fechaMap.get(exp), ms);
         })
         : [];
     const normales = sinRecientes.filter(exp =>
-        !esMatriculadoJoven(fechaMap.get(exp)) && !veteranos.includes(exp)
+        !esJoven(fechaMap.get(exp)) && !veteranos.includes(exp)
     );
 
     const montoJoven = montoConDescuento(montoBase, true);

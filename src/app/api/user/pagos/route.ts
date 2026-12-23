@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, esMatriculadoVeterano, esMatriculadoExento, calcularMesesSuspendidos, montoConDescuento } from "@/lib/matricula";
 import { paywayDisponibleParaSeccion } from "@/lib/payway";
-import { getCicloPagoAnual } from "@/lib/config";
+import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 export async function GET() {
     try {
@@ -15,7 +15,7 @@ export async function GET() {
 
         const expediente = session.expediente;
         const currentPeriod = new Date().toISOString().slice(0, 7); // "2026-03"
-        const cicloPagoAnual = await getCicloPagoAnual();
+        const [cicloPagoAnual, beneficioJoven] = await Promise.all([getCicloPagoAnual(), getBeneficioJoven()]);
 
         // Fetch de todos los conceptos financieros en paralelo
         const [
@@ -148,7 +148,7 @@ export async function GET() {
         const esConsultor = datoMatricula?.tipo === "consultor";
         const fecha = datoMatricula?.fechaMatriculacion;
         const montoAnualBase = configMontoAnual ? parseFloat(configMontoAnual.valor) : 48000;
-        const joven = esConsultor ? false : esMatriculadoJoven(fecha);
+        const joven = (esConsultor || !beneficioJoven) ? false : esMatriculadoJoven(fecha);
         const veterano = (!esConsultor && !joven && beneficioVeterano) ? esMatriculadoVeterano(fecha, mesesSuspendidos) : false;
         const exento = (!esConsultor && !joven && beneficioExento) ? esMatriculadoExento(fecha, mesesSuspendidos) : false;
         const montoAnual = montoConDescuento(montoAnualBase, joven || veterano);

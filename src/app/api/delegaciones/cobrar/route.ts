@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { confirmarPagoComprobantes, obtenerTodosLosIdsDeuda } from "@/lib/pagoDeuda";
-import { getCicloPagoAnual } from "@/lib/config";
+import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 // Cobro en efectivo registrado por una cuenta de Delegación (mismo cálculo de
 // precio que /api/payments/payway, pero acá el "pago" es la palabra del cobrador
@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
         if (existente) return NextResponse.json({ error: "Ya tiene el pago anual registrado" }, { status: 400 });
 
         const montoBase = config ? parseFloat(config.valor) : 48000;
-        const monto = montoConDescuento(montoBase, esMatriculadoJoven(dato.fechaMatriculacion));
+        const beneficioJoven = await getBeneficioJoven();
+        const monto = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato.fechaMatriculacion));
 
         await prisma.pagoAnual.create({
             data: { expediente, anio, monto, metodoPago: "efectivo", fechaPago, delegacionId, comprobanteEfectivo },

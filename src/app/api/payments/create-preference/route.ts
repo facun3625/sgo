@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { getMpClients, encodeRef, TipoPago } from "@/lib/mercadopago";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { calcularMontoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
-import { getCicloPagoAnual } from "@/lib/config";
+import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 
@@ -46,8 +46,9 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
             }
             const montoBase = config ? parseFloat(config.valor) : 48000;
+            const beneficioJoven = await getBeneficioJoven();
             title = "Matrícula anual";
-            unitPrice = montoConDescuento(montoBase, esMatriculadoJoven(dato?.fechaMatriculacion));
+            unitPrice = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
             extra = String(anio);
 
         } else if (tipo === "curso") {
