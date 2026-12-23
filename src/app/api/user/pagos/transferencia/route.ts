@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { obtenerComprobantesDeuda, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { obtenerComprobantesDeuda, obtenerTodosLosIdsDeuda, parseIdsDeuda } from "@/lib/pagoDeuda";
 import { getCicloPagoAnual } from "@/lib/config";
 
 export async function POST(req: NextRequest) {
@@ -31,6 +31,10 @@ export async function POST(req: NextRequest) {
     } else if (tipo === "matricula_anual") {
         const existente = await prisma.pagoAnual.findFirst({ where: { expediente, anio: await getCicloPagoAnual() } });
         if (existente) return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
+        const idsDeuda = await obtenerTodosLosIdsDeuda(expediente);
+        if (idsDeuda.length > 0) {
+            return NextResponse.json({ error: "Tenés deuda vencida — saldala primero para poder pagar la matrícula anual por transferencia." }, { status: 400 });
+        }
 
     } else if (tipo === "deuda") {
         const ids = parseIdsDeuda(ref);

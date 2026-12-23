@@ -120,7 +120,7 @@ export default function MatriculaStatus() {
 
     useEffect(() => { fetchData(); }, []);
 
-    async function pagarConPayway(tipo: "matricula_mensual" | "matricula_anual" | "deuda", ref: string, resultado: PaywayTokenResult) {
+    async function pagarConPayway(tipo: "matricula_mensual" | "matricula_anual" | "matricula_anual_con_deuda" | "deuda", ref: string, resultado: PaywayTokenResult) {
         setPaywayError(null);
         setPaywayProcesando(true);
         try {
@@ -180,6 +180,9 @@ export default function MatriculaStatus() {
 
     const montoAnual = data?.montoAnual ?? 48000;
     const showAnualCard = data?.showPagoAnual ?? false;
+    const deudaAnual = data?.totalDeuda ?? 0;
+    const tieneDeudaParaAnual = deudaAnual > 0;
+    const montoAnualConDeuda = montoAnual + deudaAnual;
 
     // Período label for monthly card
     const periodoLabel = data?.cuotaActual?.periodo
@@ -416,9 +419,24 @@ export default function MatriculaStatus() {
                                     </div>
                                 ) : (
                                     <div className="w-full space-y-3">
+                                        {tieneDeudaParaAnual && (
+                                            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 p-3 space-y-1">
+                                                <p className="text-[12px] font-bold text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                                                    <AlertTriangle size={13} /> Tenés deuda vencida
+                                                </p>
+                                                <p className="text-[11px] text-red-600 dark:text-red-400/80 leading-relaxed">
+                                                    El beneficio de Matrícula Anual aplica solo para quienes estén sin deuda. Para acceder, el pago incluye tu deuda vencida junto con la matrícula, en un solo pago.
+                                                </p>
+                                            </div>
+                                        )}
                                         <div>
                                             <p className="text-[11px] font-bold text-slate-700 uppercase tracking-widest mb-1">Monto Final</p>
-                                            <p className="text-3xl font-black text-black dark:text-white">${montoAnual.toLocaleString()}</p>
+                                            <p className="text-3xl font-black text-black dark:text-white">${(tieneDeudaParaAnual ? montoAnualConDeuda : montoAnual).toLocaleString()}</p>
+                                            {tieneDeudaParaAnual && (
+                                                <p className="text-[11px] text-slate-700 dark:text-slate-400 mt-0.5">
+                                                    Matrícula anual ${montoAnual.toLocaleString()} + Deuda vencida ${deudaAnual.toLocaleString()}
+                                                </p>
+                                            )}
                                         </div>
                                         {paywayModo === "anual" ? (
                                             <div className="space-y-2">
@@ -428,19 +446,19 @@ export default function MatriculaStatus() {
                                                 </button>
                                                 <PaywayCardForm
                                                     seccion="matricula_anual"
-                                                    onToken={(r) => pagarConPayway("matricula_anual", "anual", r)}
+                                                    onToken={(r) => pagarConPayway(tieneDeudaParaAnual ? "matricula_anual_con_deuda" : "matricula_anual", "anual", r)}
                                                     procesando={paywayProcesando}
                                                     error={paywayError}
-                                                    montoLabel={`$${montoAnual.toLocaleString()}`}
+                                                    montoLabel={`$${(tieneDeudaParaAnual ? montoAnualConDeuda : montoAnual).toLocaleString()}`}
                                                 />
                                             </div>
                                         ) : (
                                             <>
                                                 {data?.mpDisponible && (
                                                     <MpPayButton
-                                                        tipo="matricula_anual"
+                                                        tipo={tieneDeudaParaAnual ? "matricula_anual_con_deuda" : "matricula_anual"}
                                                         ref="anual"
-                                                        label="Pagar con Mercado Pago"
+                                                        label={tieneDeudaParaAnual ? "Pagar anual + deuda con Mercado Pago" : "Pagar con Mercado Pago"}
                                                         className="w-full h-12 px-6 bg-[#063f68] dark:bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-[#0a4d7a] dark:hover:bg-blue-500 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                                                     />
                                                 )}
@@ -451,13 +469,19 @@ export default function MatriculaStatus() {
                                                     </button>
                                                 )}
                                                 {data?.transferenciaHabilitada?.matricula_anual && (
-                                                    <TransferenciaPayButton
-                                                        tipo="matricula_anual"
-                                                        ref="anual"
-                                                        monto={montoAnual}
-                                                        label="Pagar con transferencia"
-                                                        className="w-full h-12 px-6 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2"
-                                                    />
+                                                    tieneDeudaParaAnual ? (
+                                                        <p className="text-[11px] text-slate-700 dark:text-slate-400 text-center px-2">
+                                                            Por transferencia no está disponible mientras tengas deuda vencida — pagala primero en la sección de Deudas, o usá Mercado Pago/tarjeta para pagar todo junto.
+                                                        </p>
+                                                    ) : (
+                                                        <TransferenciaPayButton
+                                                            tipo="matricula_anual"
+                                                            ref="anual"
+                                                            monto={montoAnual}
+                                                            label="Pagar con transferencia"
+                                                            className="w-full h-12 px-6 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2"
+                                                        />
+                                                    )
                                                 )}
                                                 {data?.boletas?.anual && data?.boletaDescarga?.anual !== false && (
                                                     <a href={data.boletas.anual.archivo} target="_blank" rel="noopener noreferrer"

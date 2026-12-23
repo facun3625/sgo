@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getMpClients, encodeRef, TipoPago } from "@/lib/mercadopago";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
-import { calcularMontoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { calcularMontoComprobantes, obtenerTodosLosIdsDeuda, parseIdsDeuda } from "@/lib/pagoDeuda";
 import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
@@ -14,13 +14,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    const { tipo, ref, extra: extraBody }: { tipo: TipoPago; ref: string; extra?: string } = await req.json();
+    const { tipo, ref: refBody, extra: extraBody }: { tipo: TipoPago; ref: string; extra?: string } = await req.json();
     const expediente = session.expediente;
 
     let title = "";
     let unitPrice = 0;
     let quantity = 1;
     let extra = extraBody;
+    let ref = refBody;
 
     try {
         // ── Validar y obtener precio según tipo ──────────────────────────────
@@ -37,19 +38,46 @@ export async function POST(req: NextRequest) {
 
         } else if (tipo === "matricula_anual") {
             const anio = await getCicloPagoAnual();
-            const [config, existente, dato] = await Promise.all([
+            const [config, existente, dato, idsDeuda] = await Promise.all([
                 prisma.config.findUnique({ where: { clave: "montoAnual" } }),
                 prisma.pagoAnual.findFirst({ where: { expediente, anio } }),
                 prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
+                obtenerTodosLosIdsDeuda(expediente),
             ]);
             if (existente) {
                 return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
+            }
+            if (idsDeuda.length > 0) {
+                return NextResponse.json({ error: "Tenés deuda vencida — usá la opción \"Matrícula anual + deuda\" para pagar todo junto." }, { status: 400 });
             }
             const montoBase = config ? parseFloat(config.valor) : 48000;
             const beneficioJoven = await getBeneficioJoven();
             title = "Matrícula anual";
             unitPrice = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
             extra = String(anio);
+
+        } else if (tipo === "matricula_anual_con_deuda") {
+            const anio = await getCicloPagoAnual();
+            const [config, existente, dato, idsDeuda] = await Promise.all([
+                prisma.config.findUnique({ where: { clave: "montoAnual" } }),
+                prisma.pagoAnual.findFirst({ where: { expediente, anio } }),
+                prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
+                obtenerTodosLosIdsDeuda(expediente),
+            ]);
+            if (existente) {
+                return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
+            }
+            if (idsDeuda.length === 0) {
+                return NextResponse.json({ error: "No tenés deuda pendiente — usá el pago anual normal" }, { status: 400 });
+            }
+            const { monto: montoDeuda } = await calcularMontoComprobantes(expediente, idsDeuda);
+            const montoBase = config ? parseFloat(config.valor) : 48000;
+            const beneficioJoven = await getBeneficioJoven();
+            const montoAnualFinal = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
+            title = "Matrícula anual + deuda vencida";
+            unitPrice = montoAnualFinal + montoDeuda;
+            extra = String(anio);
+            ref = idsDeuda.join(",");
 
         } else if (tipo === "curso") {
             const inscripcion = await prisma.inscripcionCurso.findUnique({

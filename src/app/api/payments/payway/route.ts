@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { autorizarPagoPayway, construirSiteTransactionId, marcaSoportadaPayway, paywayDisponibleParaSeccion, PaywaySeccion } from "@/lib/payway";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { crearNotificacion } from "@/lib/notificaciones";
-import { calcularMontoComprobantes, confirmarPagoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { calcularMontoComprobantes, confirmarPagoComprobantes, obtenerTodosLosIdsDeuda, parseIdsDeuda } from "@/lib/pagoDeuda";
 import { getBeneficioJoven, getCicloPagoAnual } from "@/lib/config";
 
 // Cobro con tarjeta (Payway) para matriculados logueados: cuota mensual, matrícula
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     const seccion: PaywaySeccion | null =
         tipo === "matricula_mensual" ? "matricula_mensual" :
-        tipo === "matricula_anual" ? "matricula_anual" :
+        (tipo === "matricula_anual" || tipo === "matricula_anual_con_deuda") ? "matricula_anual" :
         tipo === "deuda" ? "deuda" :
         tipo === "producto" ? "ventas" : null;
     if (!seccion) return NextResponse.json({ error: "Tipo de pago inválido" }, { status: 400 });
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     let monto = 0;
     let cantidad = 1;
     let anioAnual = 0;
+    let idsDeudaCombo: number[] = [];
 
     // ── Validar y obtener precio según tipo (mismo cálculo que create-preference) ──
     if (tipo === "matricula_mensual") {
@@ -55,18 +56,44 @@ export async function POST(req: NextRequest) {
 
     } else if (tipo === "matricula_anual") {
         anioAnual = await getCicloPagoAnual();
-        const [config, existente, dato] = await Promise.all([
+        const [config, existente, dato, idsDeuda] = await Promise.all([
             prisma.config.findUnique({ where: { clave: "montoAnual" } }),
             prisma.pagoAnual.findFirst({ where: { expediente, anio: anioAnual } }),
             prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
+            obtenerTodosLosIdsDeuda(expediente),
         ]);
         if (existente) {
             return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
+        }
+        if (idsDeuda.length > 0) {
+            return NextResponse.json({ error: "Tenés deuda vencida — usá la opción \"Matrícula anual + deuda\" para pagar todo junto." }, { status: 400 });
         }
         const montoBase = config ? parseFloat(config.valor) : 48000;
         const beneficioJoven = await getBeneficioJoven();
         descripcion = "Matrícula anual";
         monto = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
+
+    } else if (tipo === "matricula_anual_con_deuda") {
+        anioAnual = await getCicloPagoAnual();
+        const [config, existente, dato, idsDeuda] = await Promise.all([
+            prisma.config.findUnique({ where: { clave: "montoAnual" } }),
+            prisma.pagoAnual.findFirst({ where: { expediente, anio: anioAnual } }),
+            prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
+            obtenerTodosLosIdsDeuda(expediente),
+        ]);
+        if (existente) {
+            return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
+        }
+        if (idsDeuda.length === 0) {
+            return NextResponse.json({ error: "No tenés deuda pendiente — usá el pago anual normal" }, { status: 400 });
+        }
+        idsDeudaCombo = idsDeuda;
+        const { monto: montoDeuda } = await calcularMontoComprobantes(expediente, idsDeuda);
+        const montoBase = config ? parseFloat(config.valor) : 48000;
+        const beneficioJoven = await getBeneficioJoven();
+        const montoAnualFinal = montoConDescuento(montoBase, beneficioJoven && esMatriculadoJoven(dato?.fechaMatriculacion));
+        descripcion = "Matrícula anual + deuda vencida";
+        monto = montoAnualFinal + montoDeuda;
 
     } else if (tipo === "deuda") {
         const ids = parseIdsDeuda(ref);
@@ -149,6 +176,11 @@ export async function POST(req: NextRequest) {
         } else if (tipo === "matricula_anual") {
             await prisma.pagoAnual.create({ data: { expediente, anio: anioAnual, paywayPaymentId, fechaPago } });
             await crearNotificacion(expediente, "Matrícula anual confirmada", "Tu pago de matrícula anual fue acreditado. ¡Gracias!", "pago");
+
+        } else if (tipo === "matricula_anual_con_deuda") {
+            await prisma.pagoAnual.create({ data: { expediente, anio: anioAnual, paywayPaymentId, fechaPago } });
+            await confirmarPagoComprobantes(expediente, idsDeudaCombo, { metodoPago: "payway", paywayPaymentId });
+            await crearNotificacion(expediente, "Matrícula anual y deuda confirmadas", `Tu pago de $${monto.toLocaleString("es-AR")} (matrícula anual + deuda vencida) fue acreditado. ¡Gracias!`, "pago");
 
         } else if (tipo === "deuda") {
             const ids = parseIdsDeuda(ref);

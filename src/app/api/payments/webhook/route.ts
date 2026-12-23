@@ -75,6 +75,23 @@ export async function POST(req: NextRequest) {
                 );
             }
 
+        } else if (tipo === "matricula_anual_con_deuda") {
+            const anio = extra ? parseInt(extra) : await getCicloPagoAnual();
+            const existente = await prisma.pagoAnual.findFirst({ where: { expediente, anio } });
+            if (!existente) {
+                await prisma.pagoAnual.create({ data: { expediente, anio, mpPaymentId, fechaPago } });
+            }
+            const ids = parseIdsDeuda(ref);
+            const resultado = await confirmarPagoComprobantes(expediente, ids, { metodoPago: "mercadopago", mpPaymentId });
+            await crearNotificacion(
+                expediente,
+                "Matrícula anual y deuda confirmadas",
+                resultado
+                    ? `Tu pago de matrícula anual y deuda vencida ($${resultado.monto.toLocaleString("es-AR")}) fue acreditado. ¡Gracias!`
+                    : "Tu pago de matrícula anual fue acreditado. ¡Gracias!",
+                "pago"
+            );
+
         } else if (tipo === "curso") {
             const inscripcion = await prisma.inscripcionCurso.findUnique({
                 where: { id: parseInt(ref) },

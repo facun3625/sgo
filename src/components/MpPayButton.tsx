@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
 interface Props {
-    tipo: "matricula_mensual" | "matricula_anual" | "curso" | "producto" | "deuda";
+    tipo: "matricula_mensual" | "matricula_anual" | "matricula_anual_con_deuda" | "curso" | "producto" | "deuda";
     ref: string;
     extra?: string;
     label?: string;

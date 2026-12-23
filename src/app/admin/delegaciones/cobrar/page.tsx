@@ -485,9 +485,13 @@ export default function CobrarDelegacionPage() {
                             <div>
                                 <p className="text-[13px] font-bold text-sky-800 dark:text-sky-400">Matrícula anual</p>
                                 <p className="text-2xl font-black text-slate-800 dark:text-white mt-1">${detalle.montoAnual.toLocaleString("es-AR")}</p>
+                                {detalle.deuda.total > 0 && (
+                                    <p className="text-[12px] text-red-600 dark:text-red-400 font-semibold mt-1">El beneficio de matrícula anual aplica solo sin deuda vencida — cóbresela primero.</p>
+                                )}
                             </div>
                             <button onClick={() => setCobroModal({ tipo: "matricula_anual", monto: detalle.montoAnual, label: "matrícula anual" })}
-                                className="h-11 px-5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-bold text-[13px] transition-all whitespace-nowrap">
+                                disabled={detalle.deuda.total > 0}
+                                className="h-11 px-5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-bold text-[13px] transition-all whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">
                                 Cobrar en efectivo
                             </button>
                         </div>

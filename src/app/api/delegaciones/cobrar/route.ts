@@ -40,11 +40,15 @@ export async function POST(req: NextRequest) {
 
     } else if (tipo === "matricula_anual") {
         const anio = await getCicloPagoAnual();
-        const [config, existente] = await Promise.all([
+        const [config, existente, idsDeuda] = await Promise.all([
             prisma.config.findUnique({ where: { clave: "montoAnual" } }),
             prisma.pagoAnual.findFirst({ where: { expediente, anio } }),
+            obtenerTodosLosIdsDeuda(expediente),
         ]);
         if (existente) return NextResponse.json({ error: "Ya tiene el pago anual registrado" }, { status: 400 });
+        if (idsDeuda.length > 0) {
+            return NextResponse.json({ error: "Tiene deuda vencida — cóbresela primero (opción Deuda) para poder cobrar la matrícula anual." }, { status: 400 });
+        }
 
         const montoBase = config ? parseFloat(config.valor) : 48000;
         const beneficioJoven = await getBeneficioJoven();
