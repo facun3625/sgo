@@ -55,6 +55,7 @@ interface PagosData {
     cuotaActual: CuotaMensualData | null;
     historialCuotas: CuotaMensualData[];
     montoAnual: number;
+    cicloPagoAnual: number;
     showPagoAnual: boolean;
     mpDisponible: boolean;
     paywayDisponible: { matricula_mensual: boolean; matricula_anual: boolean; deuda: boolean };
@@ -360,7 +361,7 @@ export default function MatriculaStatus() {
                                     <Calendar size={24} />
                                 </div>
                                 <span className="px-3 py-1 bg-blue-50 dark:bg-blue-400/10 text-blue-600 dark:text-blue-400 rounded-lg text-[11px] font-bold uppercase tracking-widest border border-blue-100 dark:border-blue-900/50">
-                                    Ciclo 2026
+                                    Ciclo {data?.cicloPagoAnual ?? new Date().getFullYear()}
                                 </span>
                             </div>
 

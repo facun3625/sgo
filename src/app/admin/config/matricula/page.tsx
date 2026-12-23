@@ -94,8 +94,9 @@ export default function ConfigMatriculaPage() {
     };
 
     const handleSaveCiclo = async () => {
-        if (!values.pagoAnualCiclo || isNaN(Number(values.pagoAnualCiclo))) {
-            setCicloMsg({ tipo: "error", texto: "Ingresá un año válido." });
+        const anioNum = Number(values.pagoAnualCiclo);
+        if (!values.pagoAnualCiclo || isNaN(anioNum) || values.pagoAnualCiclo.length !== 4 || anioNum < 2020 || anioNum > 2100) {
+            setCicloMsg({ tipo: "error", texto: "Ingresá el año completo, en 4 dígitos (ej: 2027)." });
             return;
         }
         setSavingCiclo(true);

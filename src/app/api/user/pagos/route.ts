@@ -194,6 +194,7 @@ export async function GET() {
             cuotaActual: cuotaActual ? { ...cuotaActual, delegacionNombre: cuotaActualDepId ? (delegacionesMap.get(cuotaActualDepId) ?? null) : null } : null,
             historialCuotas,
             montoAnual,
+            cicloPagoAnual,
             showPagoAnual,
             hasDebitoAutomatico: debitoActivo,
             hasDebitoEnTramite: debitoPendiente,
