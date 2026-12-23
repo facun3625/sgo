@@ -52,7 +52,7 @@ export async function GET() {
             select: { expediente: true },
         }),
         prisma.pagoAnual.findMany({
-            where: { expediente: { in: expedientes } },
+            where: { expediente: { in: expedientes }, anio: parseInt(periodo.slice(0, 4)) },
             select: { expediente: true },
         }),
     ]);

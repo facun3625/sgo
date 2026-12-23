@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { confirmarPagoComprobantes, obtenerTodosLosIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 // Cobro en efectivo registrado por una cuenta de Delegación (mismo cálculo de
 // precio que /api/payments/payway, pero acá el "pago" es la palabra del cobrador
@@ -38,9 +39,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, monto: cuota.monto });
 
     } else if (tipo === "matricula_anual") {
+        const anio = await getCicloPagoAnual();
         const [config, existente] = await Promise.all([
             prisma.config.findUnique({ where: { clave: "montoAnual" } }),
-            prisma.pagoAnual.findFirst({ where: { expediente } }),
+            prisma.pagoAnual.findFirst({ where: { expediente, anio } }),
         ]);
         if (existente) return NextResponse.json({ error: "Ya tiene el pago anual registrado" }, { status: 400 });
 
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
         const monto = montoConDescuento(montoBase, esMatriculadoJoven(dato.fechaMatriculacion));
 
         await prisma.pagoAnual.create({
-            data: { expediente, monto, metodoPago: "efectivo", fechaPago, delegacionId, comprobanteEfectivo },
+            data: { expediente, anio, monto, metodoPago: "efectivo", fechaPago, delegacionId, comprobanteEfectivo },
         });
         await crearNotificacion(expediente, "Matrícula anual confirmada", "Tu pago de matrícula anual fue registrado en delegación. ¡Gracias!", "pago");
         return NextResponse.json({ ok: true, monto });

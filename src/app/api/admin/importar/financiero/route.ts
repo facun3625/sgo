@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { procesarRegistrosDeudas } from "@/lib/importarDeudas";
+import { getCicloPagoAnual } from "@/lib/config";
 
 function isAdmin(lvl: string) { return lvl === "superadmin" || lvl === "admin"; }
 
@@ -42,9 +43,11 @@ export async function POST(req: NextRequest) {
     if (tipo === "pagoAnual") {
         const expedientes = registros.map(r => getExpediente(r)).filter(Boolean);
         if (expedientes.length === 0) return NextResponse.json({ error: "Sin expedientes válidos" }, { status: 400 });
-        await prisma.pagoAnual.deleteMany({});
-        await prisma.pagoAnual.createMany({ data: expedientes.map(e => ({ expediente: e })) });
-        return NextResponse.json({ actualizados: expedientes.length });
+        const anio = await getCicloPagoAnual();
+        // Solo se reemplaza el ciclo actual — los registros de otros años quedan intactos.
+        await prisma.pagoAnual.deleteMany({ where: { anio } });
+        await prisma.pagoAnual.createMany({ data: expedientes.map(e => ({ expediente: e, anio })) });
+        return NextResponse.json({ actualizados: expedientes.length, anio });
     }
 
     if (tipo === "consultor") {

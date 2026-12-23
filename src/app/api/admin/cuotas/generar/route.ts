@@ -69,7 +69,7 @@ export async function POST() {
     for (const d of datosTodos) if (d.expediente && !consultoresExp.has(d.expediente)) expSet.add(d.expediente);
     for (const u of usersTodos) if (u.expediente && !consultoresExp.has(u.expediente)) expSet.add(u.expediente!);
 
-    const pagosAnuales = await prisma.pagoAnual.findMany({ select: { expediente: true } });
+    const pagosAnuales = await prisma.pagoAnual.findMany({ where: { anio: parseInt(periodo.slice(0, 4)) }, select: { expediente: true } });
     const pagoAnualExp = new Set(pagosAnuales.map((p) => p.expediente));
 
     const debitosActivos = await prisma.adhesionDebito.findMany({

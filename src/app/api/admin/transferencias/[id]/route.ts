@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { enviarInscripcionCursoConfirmada } from "@/lib/mailer";
 import { confirmarPagoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 function isAdmin(lvl: string) { return lvl === "superadmin" || lvl === "admin"; }
 
@@ -41,8 +42,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             `Tu transferencia para la cuota ${cuota?.periodo ?? ""} fue aprobada y acreditada.`, "pago");
 
     } else if (tipo === "matricula_anual") {
-        const existente = await prisma.pagoAnual.findFirst({ where: { expediente } });
-        if (!existente) await prisma.pagoAnual.create({ data: { expediente, fechaPago } });
+        const anio = await getCicloPagoAnual();
+        const existente = await prisma.pagoAnual.findFirst({ where: { expediente, anio } });
+        if (!existente) await prisma.pagoAnual.create({ data: { expediente, anio, fechaPago } });
         await crearNotificacion(expediente, "Matrícula anual acreditada",
             "Tu transferencia de matrícula anual fue aprobada. ¡Gracias!", "pago");
 

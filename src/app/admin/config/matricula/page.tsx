@@ -8,6 +8,7 @@ interface ConfigValues {
     montoAnual: string;
     pagoAnualDesde: string;
     pagoAnualHasta: string;
+    pagoAnualCiclo: string;
     beneficioVeterano: boolean;
     beneficioExento: boolean;
     boletaDescargaMensual: boolean;
@@ -16,15 +17,17 @@ interface ConfigValues {
 }
 
 export default function ConfigMatriculaPage() {
-    const [values, setValues] = useState<ConfigValues>({ montoMensual: "", montoAnual: "", pagoAnualDesde: "", pagoAnualHasta: "", beneficioVeterano: false, beneficioExento: false, boletaDescargaMensual: true, boletaDescargaAnual: true, boletaDescargaDeuda: true });
+    const [values, setValues] = useState<ConfigValues>({ montoMensual: "", montoAnual: "", pagoAnualDesde: "", pagoAnualHasta: "", pagoAnualCiclo: "", beneficioVeterano: false, beneficioExento: false, boletaDescargaMensual: true, boletaDescargaAnual: true, boletaDescargaDeuda: true });
     const [loading, setLoading] = useState(true);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
     const [savingMensual, setSavingMensual] = useState(false);
     const [savingAnual, setSavingAnual] = useState(false);
     const [savingVentana, setSavingVentana] = useState(false);
+    const [savingCiclo, setSavingCiclo] = useState(false);
     const [mensualMsg, setMensualMsg] = useState<{ tipo: "success" | "error"; texto: string } | null>(null);
     const [anualMsg, setAnualMsg] = useState<{ tipo: "success" | "error"; texto: string } | null>(null);
     const [ventanaMsg, setVentanaMsg] = useState<{ tipo: "success" | "error"; texto: string } | null>(null);
+    const [cicloMsg, setCicloMsg] = useState<{ tipo: "success" | "error"; texto: string } | null>(null);
     const [generando, setGenerando] = useState(false);
     const [generarMsg, setGenerarMsg] = useState<{ tipo: "success" | "error"; texto: string } | null>(null);
     const [cuotasMes, setCuotasMes] = useState<{ periodo: string; total: number; pagadas: number } | null>(null);
@@ -47,6 +50,7 @@ export default function ConfigMatriculaPage() {
                     montoAnual: config.montoAnual ?? "",
                     pagoAnualDesde: config.pagoAnualDesde ?? "",
                     pagoAnualHasta: config.pagoAnualHasta ?? "",
+                    pagoAnualCiclo: config.pagoAnualCiclo ?? "",
                     beneficioVeterano: config.beneficioVeterano ?? false,
                     beneficioExento: config.beneficioExento ?? false,
                     boletaDescargaMensual: config.boletaDescargaMensual !== false,
@@ -84,6 +88,28 @@ export default function ConfigMatriculaPage() {
             setMsg({ tipo: "error", texto: "Error de conexión." });
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleSaveCiclo = async () => {
+        if (!values.pagoAnualCiclo || isNaN(Number(values.pagoAnualCiclo))) {
+            setCicloMsg({ tipo: "error", texto: "Ingresá un año válido." });
+            return;
+        }
+        setSavingCiclo(true);
+        setCicloMsg(null);
+        try {
+            const res = await fetch("/api/admin/config", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ clave: "pagoAnualCiclo", valor: values.pagoAnualCiclo }),
+            });
+            if (res.ok) setCicloMsg({ tipo: "success", texto: "Ciclo guardado correctamente." });
+            else setCicloMsg({ tipo: "error", texto: "Error al guardar." });
+        } catch {
+            setCicloMsg({ tipo: "error", texto: "Error de conexión." });
+        } finally {
+            setSavingCiclo(false);
         }
     };
 
@@ -224,6 +250,33 @@ export default function ConfigMatriculaPage() {
                                 {savingVentana ? <Loader2 size={14} className="animate-spin" /> : <Calendar size={14} />}
                                 {savingVentana ? "Guardando..." : "Guardar ventana"}
                             </button>
+
+                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                                <div>
+                                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Ciclo que se está cobrando</label>
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                        Año de matrícula al que se imputan los pagos anuales nuevos. Subilo cuando quieras abrir el cobro del año siguiente con anticipación — no pisa los registros de años anteriores.
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <input type="number" value={values.pagoAnualCiclo}
+                                        onChange={(e) => setValues((v) => ({ ...v, pagoAnualCiclo: e.target.value }))}
+                                        placeholder={String(new Date().getFullYear())}
+                                        className="w-28 h-11 px-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-[14px] font-bold focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    />
+                                    <button onClick={handleSaveCiclo} disabled={savingCiclo}
+                                        className="flex items-center gap-2 px-5 h-10 bg-blue-700 hover:bg-blue-600 text-white rounded-xl text-[13px] font-bold disabled:opacity-40 transition-all active:scale-95">
+                                        {savingCiclo ? <Loader2 size={14} className="animate-spin" /> : <Calendar size={14} />}
+                                        {savingCiclo ? "Guardando..." : "Guardar ciclo"}
+                                    </button>
+                                </div>
+                                {cicloMsg && (
+                                    <div className={`flex items-center gap-2 text-[12px] font-bold ${cicloMsg.tipo === "success" ? "text-emerald-500" : "text-red-500"}`}>
+                                        {cicloMsg.tipo === "success" ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                                        {cicloMsg.texto}
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     )}
 

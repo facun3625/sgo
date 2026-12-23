@@ -20,6 +20,7 @@ export async function GET() {
         montoAnual: map.montoAnual ?? "48000",
         pagoAnualDesde: map.pagoAnualDesde ?? "",
         pagoAnualHasta: map.pagoAnualHasta ?? "",
+        pagoAnualCiclo: map.pagoAnualCiclo ?? String(new Date().getFullYear()),
         jus: map.jus ?? "",
         beneficioVeterano: map.beneficioVeterano === "1",
         beneficioExento: map.beneficioExento === "1",

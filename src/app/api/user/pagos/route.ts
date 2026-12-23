@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { esMatriculadoJoven, esMatriculadoVeterano, esMatriculadoExento, calcularMesesSuspendidos, montoConDescuento } from "@/lib/matricula";
 import { paywayDisponibleParaSeccion } from "@/lib/payway";
+import { getCicloPagoAnual } from "@/lib/config";
 
 export async function GET() {
     try {
@@ -14,6 +15,7 @@ export async function GET() {
 
         const expediente = session.expediente;
         const currentPeriod = new Date().toISOString().slice(0, 7); // "2026-03"
+        const cicloPagoAnual = await getCicloPagoAnual();
 
         // Fetch de todos los conceptos financieros en paralelo
         const [
@@ -55,7 +57,7 @@ export async function GET() {
                 orderBy: { createdAt: "desc" },
                 select: { motivo: true, createdAt: true },
             }),
-            prisma.pagoAnual.findFirst({ where: { expediente } }),
+            prisma.pagoAnual.findFirst({ where: { expediente, anio: cicloPagoAnual } }),
             prisma.user.findUnique({ where: { expediente }, select: { status: true } }),
             prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true, tipo: true } }),
             prisma.deudaPagada.findMany({

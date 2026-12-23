@@ -4,6 +4,7 @@ import { getMpClients, decodeRef } from "@/lib/mercadopago";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { enviarInscripcionCursoConfirmada } from "@/lib/mailer";
 import { confirmarPagoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 export async function POST(req: NextRequest) {
     try {
@@ -62,9 +63,10 @@ export async function POST(req: NextRequest) {
             }
 
         } else if (tipo === "matricula_anual") {
-            const existente = await prisma.pagoAnual.findFirst({ where: { expediente } });
+            const anio = extra ? parseInt(extra) : await getCicloPagoAnual();
+            const existente = await prisma.pagoAnual.findFirst({ where: { expediente, anio } });
             if (!existente) {
-                await prisma.pagoAnual.create({ data: { expediente, mpPaymentId, fechaPago } });
+                await prisma.pagoAnual.create({ data: { expediente, anio, mpPaymentId, fechaPago } });
                 await crearNotificacion(
                     expediente,
                     "Matrícula anual confirmada",

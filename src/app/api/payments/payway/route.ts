@@ -5,6 +5,7 @@ import { autorizarPagoPayway, construirSiteTransactionId, marcaSoportadaPayway, 
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { crearNotificacion } from "@/lib/notificaciones";
 import { calcularMontoComprobantes, confirmarPagoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 // Cobro con tarjeta (Payway) para matriculados logueados: cuota mensual, matrícula
 // anual, deudas vencidas y compra de productos (ventas). Mismo cálculo de precio que
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
     let descripcion = "";
     let monto = 0;
     let cantidad = 1;
+    let anioAnual = 0;
 
     // ── Validar y obtener precio según tipo (mismo cálculo que create-preference) ──
     if (tipo === "matricula_mensual") {
@@ -52,9 +54,10 @@ export async function POST(req: NextRequest) {
         monto = cuota.monto;
 
     } else if (tipo === "matricula_anual") {
+        anioAnual = await getCicloPagoAnual();
         const [config, existente, dato] = await Promise.all([
             prisma.config.findUnique({ where: { clave: "montoAnual" } }),
-            prisma.pagoAnual.findFirst({ where: { expediente } }),
+            prisma.pagoAnual.findFirst({ where: { expediente, anio: anioAnual } }),
             prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
         ]);
         if (existente) {
@@ -143,7 +146,7 @@ export async function POST(req: NextRequest) {
             await crearNotificacion(expediente, "Pago de cuota confirmado", "Tu pago de la cuota fue acreditado correctamente.", "pago");
 
         } else if (tipo === "matricula_anual") {
-            await prisma.pagoAnual.create({ data: { expediente, paywayPaymentId, fechaPago } });
+            await prisma.pagoAnual.create({ data: { expediente, anio: anioAnual, paywayPaymentId, fechaPago } });
             await crearNotificacion(expediente, "Matrícula anual confirmada", "Tu pago de matrícula anual fue acreditado. ¡Gracias!", "pago");
 
         } else if (tipo === "deuda") {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { obtenerComprobantesDeuda, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 export async function POST(req: NextRequest) {
     const session = await getSession();
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
         if (cuota.estado === "pagado") return NextResponse.json({ error: "Esta cuota ya fue abonada" }, { status: 400 });
 
     } else if (tipo === "matricula_anual") {
-        const existente = await prisma.pagoAnual.findFirst({ where: { expediente } });
+        const existente = await prisma.pagoAnual.findFirst({ where: { expediente, anio: await getCicloPagoAnual() } });
         if (existente) return NextResponse.json({ error: "Ya tenés el pago anual registrado" }, { status: 400 });
 
     } else if (tipo === "deuda") {

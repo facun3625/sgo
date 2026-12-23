@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { getMpClients, encodeRef, TipoPago } from "@/lib/mercadopago";
 import { esMatriculadoJoven, montoConDescuento } from "@/lib/matricula";
 import { calcularMontoComprobantes, parseIdsDeuda } from "@/lib/pagoDeuda";
+import { getCicloPagoAnual } from "@/lib/config";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 
@@ -13,12 +14,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    const { tipo, ref, extra }: { tipo: TipoPago; ref: string; extra?: string } = await req.json();
+    const { tipo, ref, extra: extraBody }: { tipo: TipoPago; ref: string; extra?: string } = await req.json();
     const expediente = session.expediente;
 
     let title = "";
     let unitPrice = 0;
     let quantity = 1;
+    let extra = extraBody;
 
     try {
         // ── Validar y obtener precio según tipo ──────────────────────────────
@@ -34,9 +36,10 @@ export async function POST(req: NextRequest) {
             unitPrice = cuota.monto;
 
         } else if (tipo === "matricula_anual") {
+            const anio = await getCicloPagoAnual();
             const [config, existente, dato] = await Promise.all([
                 prisma.config.findUnique({ where: { clave: "montoAnual" } }),
-                prisma.pagoAnual.findFirst({ where: { expediente } }),
+                prisma.pagoAnual.findFirst({ where: { expediente, anio } }),
                 prisma.dato.findFirst({ where: { expediente }, select: { fechaMatriculacion: true } }),
             ]);
             if (existente) {
@@ -45,6 +48,7 @@ export async function POST(req: NextRequest) {
             const montoBase = config ? parseFloat(config.valor) : 48000;
             title = "Matrícula anual";
             unitPrice = montoConDescuento(montoBase, esMatriculadoJoven(dato?.fechaMatriculacion));
+            extra = String(anio);
 
         } else if (tipo === "curso") {
             const inscripcion = await prisma.inscripcionCurso.findUnique({

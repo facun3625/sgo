@@ -162,6 +162,7 @@ model CuotaMensual {
 model PagoAnual {
   id          Int       @id @default(autoincrement())
   expediente  String
+  anio        Int       @default(2026)
   exportado   Boolean   @default(false)
   fechaPago   DateTime?
   mpPaymentId String?   @map("mp_payment_id")

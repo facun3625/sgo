@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
         .map(d => d.expediente as string)
         .filter(Boolean);
 
-    const pagosAnuales = await prisma.pagoAnual.findMany({ select: { expediente: true } });
+    const pagosAnuales = await prisma.pagoAnual.findMany({ where: { anio: parseInt(periodo.slice(0, 4)) }, select: { expediente: true } });
     const pagoAnualExp = new Set(pagosAnuales.map(p => p.expediente));
 
     const debitosActivos = await prisma.adhesionDebito.findMany({
