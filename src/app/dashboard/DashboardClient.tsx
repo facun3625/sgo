@@ -57,6 +57,7 @@ export default function DashboardClient({ session }: { session: SessionPayload }
         totalDeuda: 0,
         hasDebitoAutomatico: false,
         hasPagoAnual: false,
+        cicloPagoAnual: new Date().getFullYear(),
         recentSolicitudes: [] as any[],
     });
 
@@ -83,6 +84,7 @@ export default function DashboardClient({ session }: { session: SessionPayload }
                 totalDeuda: pagos.totalDeuda || 0,
                 hasDebitoAutomatico: pagos.hasDebitoAutomatico || false,
                 hasPagoAnual: pagos.hasPagoAnualActivo || false,
+                cicloPagoAnual: pagos.cicloPagoAnual || new Date().getFullYear(),
                 recentSolicitudes: Array.isArray(solicitudes) ? solicitudes.slice(0, 5) : [],
             });
         }).catch(() => {}).finally(() => setLoading(false));
@@ -144,20 +146,24 @@ export default function DashboardClient({ session }: { session: SessionPayload }
                                         <Loader2 size={18} className="animate-spin inline" />
                                     ) : data.totalDeuda > 0 ? (
                                         `Tenés $ ${data.totalDeuda.toLocaleString("es-AR")} de deuda vencida`
-                                    ) : (
+                                    ) : data.hasPagoAnual ? (
                                         "Tu matrícula está al día"
+                                    ) : (
+                                        `Pagá tu matrícula con el Pago Anual ${data.cicloPagoAnual}`
                                     )}
                                 </p>
                                 <p className="text-[13px] text-white/80 font-medium mt-1">
                                     {data.totalDeuda > 0
                                         ? "Pagá ahora para evitar intereses y mantener tus beneficios activos"
-                                        : "Pagá tu cuota mensual o la matrícula anual desde acá"}
+                                        : data.hasPagoAnual
+                                        ? `Matrícula anual ${data.cicloPagoAnual} pagada · dejaste de pagar cuota a cuota`
+                                        : "Dejá de pagar mes a mes: un solo pago cubre todo el año"}
                                 </p>
                             </div>
                         </div>
 
                         <div className="relative flex items-center gap-2 self-end sm:self-auto bg-white text-[#063f68] font-black text-[13px] px-5 py-3 rounded-xl group-hover:gap-3 transition-all shrink-0">
-                            {data.totalDeuda > 0 ? "Pagar ahora" : "Ver mis pagos"} <ArrowRight size={15} />
+                            {data.totalDeuda > 0 ? "Pagar ahora" : data.hasPagoAnual ? "Ver mis pagos" : "Pagar matrícula anual"} <ArrowRight size={15} />
                         </div>
                     </Link>
                 </section>
