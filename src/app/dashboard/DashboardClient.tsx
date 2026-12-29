@@ -126,6 +126,42 @@ export default function DashboardClient({ session }: { session: SessionPayload }
 
             <div className="px-4 md:px-8 py-5 space-y-6 animate-fade-in">
 
+                {/* ═══ 0. CARTEL DESTACADO: MATRÍCULA ═══ */}
+                <section>
+                    <Link href="/dashboard/pagos"
+                        className={`group relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 md:p-8 rounded-3xl overflow-hidden transition-all shadow-lg hover:scale-[1.005] ${data.totalDeuda > 0 ? "bg-gradient-to-br from-rose-600 to-rose-700 shadow-rose-500/20" : "bg-gradient-to-br from-[#063f68] to-[#0a5a8f] shadow-[#063f68]/20"}`}>
+                        <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10 pointer-events-none" />
+                        <div className="absolute -right-4 -bottom-16 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
+
+                        <div className="relative flex items-center gap-4">
+                            <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
+                                <Wallet size={26} className="text-white" />
+                            </div>
+                            <div>
+                                <p className="text-[11px] font-black uppercase tracking-widest text-white/70">Matrícula CASF</p>
+                                <p className="text-[20px] md:text-[22px] font-black text-white tracking-tight leading-tight">
+                                    {loading ? (
+                                        <Loader2 size={18} className="animate-spin inline" />
+                                    ) : data.totalDeuda > 0 ? (
+                                        `Tenés $ ${data.totalDeuda.toLocaleString("es-AR")} de deuda vencida`
+                                    ) : (
+                                        "Tu matrícula está al día"
+                                    )}
+                                </p>
+                                <p className="text-[13px] text-white/80 font-medium mt-1">
+                                    {data.totalDeuda > 0
+                                        ? "Pagá ahora para evitar intereses y mantener tus beneficios activos"
+                                        : "Pagá tu cuota mensual o la matrícula anual desde acá"}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="relative flex items-center gap-2 self-end sm:self-auto bg-white text-[#063f68] font-black text-[13px] px-5 py-3 rounded-xl group-hover:gap-3 transition-all shrink-0">
+                            {data.totalDeuda > 0 ? "Pagar ahora" : "Ver mis pagos"} <ArrowRight size={15} />
+                        </div>
+                    </Link>
+                </section>
+
                 {/* ═══ 1. ACTIVIDADES INSTITUCIONALES ═══ */}
                 <section>
                     <div className="flex items-center justify-between mb-3">
@@ -184,27 +220,8 @@ export default function DashboardClient({ session }: { session: SessionPayload }
                     )}
                 </section>
 
-                {/* ═══ 2. ESTADO + TARJETA + CREDENCIAL ═══ */}
-                <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-
-                    {/* Estado financiero */}
-                    <Link href="/dashboard/pagos"
-                        className="group flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 hover:border-emerald-500/30 transition-all">
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${data.totalDeuda > 0 ? "bg-rose-500 shadow-rose-500/20" : "bg-emerald-500 shadow-emerald-500/20"} text-white`}>
-                            <Wallet size={22} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-[11px] font-black uppercase tracking-widest text-slate-700">Estado de pagos</p>
-                            <p className="text-[18px] font-black text-slate-900 dark:text-white tracking-tight">
-                                {loading ? <Loader2 size={16} className="animate-spin inline" /> : `$ ${data.totalDeuda.toLocaleString("es-AR")}`}
-                            </p>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                                <div className={`w-1.5 h-1.5 rounded-full ${data.totalDeuda > 0 ? "bg-rose-500 animate-pulse" : "bg-emerald-500"}`} />
-                                <p className="text-[11px] font-bold text-slate-700">{data.totalDeuda > 0 ? "Posee deuda vencida" : "Al día"}</p>
-                            </div>
-                        </div>
-                        <ArrowRight size={14} className="text-slate-300 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all shrink-0" />
-                    </Link>
+                {/* ═══ 2. TARJETA + CREDENCIAL ═══ */}
+                <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
                     {/* Tarjeta beneficios */}
                     <Link href="/dashboard/beneficios"
